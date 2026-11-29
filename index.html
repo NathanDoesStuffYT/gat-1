@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VICE WEB VI - First Person</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"
+            }
+        }
+    </script>
+</head>
+<body>
+    <div id="blocker">
+        <div id="instructions">
+            <h1>LEONIDA <span>VI</span></h1>
+            <p class="subtitle">CLICK TO ENTER VICE</p>
+            <div class="controls-grid">
+                <div><strong>WASD</strong> Move / Drive</div>
+                <div><strong>MOUSE</strong> Look</div>
+                <div><strong>L-CLICK</strong> Shoot (Hold for Auto)</div>
+                <div><strong>R-CLICK</strong> Scope / Aim</div>
+                <div><strong>R</strong> Reload</div>
+                <div><strong>E</strong> Open / Close Door</div>
+                <div><strong>F</strong> Enter / Exit Car</div>
+                <div><strong>1 / 2 / Q</strong> Switch 2 Slots</div>
+                <div><strong>M</strong> Mute / Unmute Audio</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="scope-overlay" class="hidden">
+        <div class="scope-line-h"></div>
+        <div class="scope-line-v"></div>
+        <div class="scope-ring"></div>
+    </div>
+
+    <div id="hud">
+        <div id="top-right">
+            <div id="wanted-stars">★★★★★</div>
+            <div id="cash">$00001500</div>
+            <div id="weapon-slots">[1] 9MM PISTOL | [2] EMPTY</div>
+            <div id="weapon-display">9MM PISTOL | 12 / 96</div>
+        </div>
+
+        <div id="crosshair">+</div>
+        <div id="reload-status" class="hidden">RELOADING...</div>
+        <div id="interaction-prompt" class="hidden">Press <strong>F</strong> to Enter Vehicle</div>
+
+        <div id="bottom-left">
+            <canvas id="minimap" width="180" height="180"></canvas>
+            <div id="bars">
+                <div class="bar-container"><div id="health-bar"></div></div>
+                <div class="bar-container"><div id="armor-bar"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>
