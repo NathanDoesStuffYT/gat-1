@@ -43,6 +43,83 @@ export class TextureGenerator {
         return { map, bumpMap };
     }
 
+    static createBrushedMetalTextures(baseHex = '#94a3b8', accentHex = '#cbd5e1') {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = baseHex;
+        ctx.fillRect(0, 0, 256, 256);
+
+        for (let i = 0; i < 3500; i++) {
+            const x = Math.random() * 256;
+            const y = Math.random() * 256;
+            const len = 18 + Math.random() * 50;
+            ctx.strokeStyle = i % 2 === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.09)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x, y + len);
+            ctx.stroke();
+        }
+
+        // Architectural trim seams
+        ctx.strokeStyle = accentHex;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(8, 8, 240, 240);
+        ctx.beginPath();
+        ctx.moveTo(128, 8);
+        ctx.lineTo(128, 248);
+        ctx.stroke();
+
+        const map = new THREE.CanvasTexture(canvas);
+        map.wrapS = THREE.RepeatWrapping;
+        map.wrapT = THREE.RepeatWrapping;
+        map.colorSpace = THREE.SRGBColorSpace;
+
+        const bumpMap = new THREE.CanvasTexture(canvas);
+        bumpMap.wrapS = THREE.RepeatWrapping;
+        bumpMap.wrapT = THREE.RepeatWrapping;
+
+        return { map, bumpMap };
+    }
+
+    static createDiamondPlateTextures() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, 0, 256, 256);
+
+        ctx.fillStyle = '#64748b';
+        const step = 16;
+        for (let y = 0; y < 256; y += step) {
+            for (let x = 0; x < 256; x += step) {
+                ctx.save();
+                ctx.translate(x + step / 2, y + step / 2);
+                ctx.rotate(((x + y) / step) % 2 === 0 ? Math.PI / 4 : -Math.PI / 4);
+                ctx.fillRect(-5, -1.5, 10, 3);
+                ctx.restore();
+            }
+        }
+
+        const map = new THREE.CanvasTexture(canvas);
+        map.wrapS = THREE.RepeatWrapping;
+        map.wrapT = THREE.RepeatWrapping;
+        map.repeat.set(3, 3);
+        map.colorSpace = THREE.SRGBColorSpace;
+
+        const bumpMap = new THREE.CanvasTexture(canvas);
+        bumpMap.wrapS = THREE.RepeatWrapping;
+        bumpMap.wrapT = THREE.RepeatWrapping;
+        bumpMap.repeat.set(3, 3);
+
+        return { map, bumpMap };
+    }
+
     static createBuildingTextures(baseHex = '#f5ebe0', accentHex = '#38bdf8', zone = 'commercial') {
         const canvas = document.createElement('canvas');
         canvas.width = 512;
@@ -84,7 +161,6 @@ export class TextureGenerator {
                 ctx.stroke();
             }
         } else {
-            // Brick / stone commercial masonry grain
             for (let i = 0; i < 6000; i++) {
                 ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.045)';
                 ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 2);
@@ -125,7 +201,6 @@ export class TextureGenerator {
                 ctx.fillStyle = grad;
                 ctx.fillRect(wx, wy, ww, wh);
 
-                // Shutters on houses
                 if (zone === 'house') {
                     ctx.fillStyle = accentHex;
                     ctx.fillRect(wx - 12, wy, 10, wh);
