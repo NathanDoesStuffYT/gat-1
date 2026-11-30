@@ -41,6 +41,8 @@ class Game {
         };
 
         this.isLocked = false;
+        this.activeElevator = null;
+        this.elevatorMenuOpen = false;
         this.lastTime = performance.now();
 
         this.bindEvents();
@@ -51,8 +53,66 @@ class Game {
         this.entityManager.addWantedLevel(stars, this.player.position);
     }
 
+    openElevatorMenu(elevator) {
+        const menu = document.getElementById('elevator-menu');
+        const grid = document.getElementById('elev-floor-grid');
+        const readout = document.getElementById('elev-current-floor');
+        if (!menu || !grid || !readout) return;
+
+        this.activeElevator = elevator;
+        this.elevatorMenuOpen = true;
+        this.input.firing = false;
+        this.player.setScoped(false);
+
+        const currentStop = elevator.stops[elevator.currentStopIndex];
+        readout.textContent = currentStop ? `FL ${currentStop.label}` : 'FL L';
+
+        grid.innerHTML = '';
+        for (let i = elevator.stops.length - 1; i >= 0; i--) {
+            const st = elevator.stops[i];
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'elev-btn' + (i === elevator.currentStopIndex ? ' active' : '');
+            btn.textContent = st.label;
+            btn.addEventListener('click', () => {
+                this.world.commandElevator(elevator, i, this.player);
+                this.audio.playDoorToggle(false, this.player.position);
+                this.closeElevatorMenu(true);
+            });
+            grid.appendChild(btn);
+        }
+
+        menu.classList.remove('hidden');
+        if (document.pointerLockElement) {
+            document.exitPointerLock();
+        }
+    }
+
+    closeElevatorMenu(relock = false) {
+        const menu = document.getElementById('elevator-menu');
+        if (menu) menu.classList.add('hidden');
+        this.elevatorMenuOpen = false;
+        this.activeElevator = null;
+
+        if (relock) {
+            document.body.requestPointerLock();
+        } else {
+            const blocker = document.getElementById('blocker');
+            if (blocker && !this.isLocked) {
+                blocker.style.display = 'flex';
+            }
+        }
+    }
+
     bindEvents() {
         const blocker = document.getElementById('blocker');
+        const elevCloseBtn = document.getElementById('elev-close-btn');
+
+        if (elevCloseBtn) {
+            elevCloseBtn.addEventListener('click', () => {
+                this.closeElevatorMenu(true);
+            });
+        }
 
         blocker.addEventListener('click', () => {
             this.audio.init();
@@ -61,7 +121,11 @@ class Game {
 
         document.addEventListener('pointerlockchange', () => {
             this.isLocked = document.pointerLockElement === document.body;
-            blocker.style.display = this.isLocked ? 'none' : 'flex';
+            if (this.elevatorMenuOpen) {
+                blocker.style.display = 'none';
+            } else {
+                blocker.style.display = this.isLocked ? 'none' : 'flex';
+            }
             if (!this.isLocked) {
                 this.input.firing = false;
                 this.player.setScoped(false);
@@ -73,13 +137,13 @@ class Game {
         });
 
         document.addEventListener('mousemove', (e) => {
-            if (this.isLocked) {
+            if (this.isLocked && !this.elevatorMenuOpen) {
                 this.player.handleMouseMove(e.movementX, e.movementY);
             }
         });
 
         document.addEventListener('mousedown', (e) => {
-            if (!this.isLocked) return;
+            if (!this.isLocked || this.elevatorMenuOpen) return;
             this.audio.init();
             if (e.button === 0) {
                 this.input.firing = true;
@@ -98,6 +162,11 @@ class Game {
         });
 
         window.addEventListener('keydown', (e) => {
+            if (e.code === 'Escape' && this.elevatorMenuOpen) {
+                this.closeElevatorMenu(true);
+                return;
+            }
+
             switch (e.code) {
                 case 'KeyW': this.input.forward = true; break;
                 case 'KeyS': this.input.backward = true; break;
@@ -106,29 +175,34 @@ class Game {
                 case 'ShiftLeft': this.input.shift = true; break;
                 case 'Space': this.input.jump = true; break;
                 case 'KeyR':
-                    if (this.isLocked) this.player.startReload();
+                    if (this.isLocked && !this.elevatorMenuOpen) this.player.startReload();
                     break;
                 case 'KeyE':
-                    if (this.isLocked && !this.player.currentVehicle) {
-                        const door = this.world.toggleNearestDoor(this.player.position);
-                        if (door) this.audio.playDoorToggle(door.isOpen, door.interactPos);
+                    if (this.isLocked && !this.elevatorMenuOpen && !this.player.currentVehicle) {
+                        const nearElev = this.world.getNearestElevator(this.player.position);
+                        if (nearElev) {
+                            this.openElevatorMenu(nearElev);
+                        } else {
+                            const door = this.world.toggleNearestDoor(this.player.position);
+                            if (door) this.audio.playDoorToggle(door.isOpen, door.interactPos);
+                        }
                     }
                     break;
                 case 'Digit1':
-                    if (this.isLocked) this.player.selectSlot(0);
+                    if (this.isLocked && !this.elevatorMenuOpen) this.player.selectSlot(0);
                     break;
                 case 'Digit2':
-                    if (this.isLocked) this.player.selectSlot(1);
+                    if (this.isLocked && !this.elevatorMenuOpen) this.player.selectSlot(1);
                     break;
                 case 'KeyQ':
-                    if (this.isLocked) this.player.swapSlot();
+                    if (this.isLocked && !this.elevatorMenuOpen) this.player.swapSlot();
                     break;
                 case 'KeyM':
                     this.audio.init();
                     this.audio.toggleMute();
                     break;
                 case 'KeyF':
-                    if (this.isLocked) this.player.toggleVehicle(this.vehicleManager);
+                    if (this.isLocked && !this.elevatorMenuOpen) this.player.toggleVehicle(this.vehicleManager);
                     break;
             }
         });
@@ -158,8 +232,14 @@ class Game {
         const dt = Math.min((now - this.lastTime) / 1000, 0.1);
         this.lastTime = now;
 
-        this.world.update(now * 0.001, dt);
-        this.player.update(dt, this.input, this.isLocked, this.entityManager, (stars) => this.handleCrime(stars));
+        this.world.update(now * 0.001, dt, this.player);
+        this.player.update(
+            dt,
+            this.input,
+            this.isLocked && !this.elevatorMenuOpen,
+            this.entityManager,
+            (stars) => this.handleCrime(stars)
+        );
         this.vehicleManager.update(dt, this.input, this.player, this.entityManager.wantedStars);
         this.entityManager.update(dt, this.player);
         this.hud.update(this.player, this.world, this.vehicleManager, this.entityManager);
