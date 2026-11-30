@@ -44,10 +44,14 @@ export class HUD {
         }
         this.starsEl.innerHTML = starsHTML;
 
+        const nearElevator = !player.currentVehicle ? world.getNearestElevator(player.position) : null;
         const nearDoor = !player.currentVehicle ? world.getNearestDoor(player.position) : null;
         const nearCar = !player.currentVehicle ? vehicleManager.getNearestVehicle(player.position) : null;
 
-        if (nearDoor) {
+        if (nearElevator) {
+            this.promptEl.innerHTML = 'Press <strong>E</strong> for Elevator Menu';
+            this.promptEl.classList.remove('hidden');
+        } else if (nearDoor) {
             this.promptEl.innerHTML = nearDoor.isOpen
                 ? 'Press <strong>E</strong> to Close Door'
                 : 'Press <strong>E</strong> to Open Door';
