@@ -1,64 +1,79 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>VICE WEB VI - First Person</title>
-    <link rel="stylesheet" href="css/style.css">
-    <script type="importmap">
-        {
-            "imports": {
-                "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"
-            }
-        }
-    </script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vice City 3D</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"
+      }
+    }
+  </script>
 </head>
 <body>
-    <div id="blocker">
-        <div id="instructions">
-            <h1>LEONIDA <span>VI</span></h1>
-            <p class="subtitle">CLICK TO ENTER VICE</p>
-            <div class="controls-grid">
-                <div><strong>WASD</strong> Move / Drive</div>
-                <div><strong>MOUSE</strong> Look</div>
-                <div><strong>L-CLICK</strong> Shoot (Hold for Auto)</div>
-                <div><strong>R-CLICK</strong> Scope / Aim</div>
-                <div><strong>R</strong> Reload</div>
-                <div><strong>E</strong> Open / Close Door</div>
-                <div><strong>F</strong> Enter / Exit Car</div>
-                <div><strong>1 / 2 / Q</strong> Switch 2 Slots</div>
-                <div><strong>M</strong> Mute / Unmute Audio</div>
-            </div>
-        </div>
+  <div id="blocker">
+    <div id="blocker-card">
+      <h1>VICE CITY 3D</h1>
+      <p>Click anywhere to lock cursor and play</p>
+      <div class="controls-grid">
+        <div><strong>WASD</strong> Move</div>
+        <div><strong>Shift</strong> Sprint</div>
+        <div><strong>Space</strong> Jump</div>
+        <div><strong>F</strong> Enter / Exit Vehicle</div>
+        <div><strong>E</strong> Open Door / Elevator</div>
+        <div><strong>R</strong> Reload</div>
+        <div><strong>1 / 2 / Q</strong> Weapon Slots</div>
+        <div><strong>LMB / RMB</strong> Fire / Scope</div>
+        <div><strong>M</strong> Mute Audio</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="crosshair">+</div>
+  <div id="scope-overlay" class="hidden"></div>
+
+  <div id="hud">
+    <div id="top-left">
+      <canvas id="minimap" width="160" height="160"></canvas>
+      <div id="wanted-stars"></div>
     </div>
 
-    <div id="scope-overlay" class="hidden">
-        <div class="scope-line-h"></div>
-        <div class="scope-line-v"></div>
-        <div class="scope-ring"></div>
+    <div id="top-right">
+      <div id="cash">$00001500</div>
+      <div id="weapon-slots">▶ [1] PISTOL  |  [2] EMPTY</div>
+      <div id="weapon-display">PISTOL | 12 / 60</div>
+      <div id="reload-status" class="hidden">RELOADING...</div>
     </div>
 
-    <div id="hud">
-        <div id="top-right">
-            <div id="wanted-stars">★★★★★</div>
-            <div id="cash">$00001500</div>
-            <div id="weapon-slots">[1] 9MM PISTOL | [2] EMPTY</div>
-            <div id="weapon-display">9MM PISTOL | 12 / 96</div>
-        </div>
-
-        <div id="crosshair">+</div>
-        <div id="reload-status" class="hidden">RELOADING...</div>
-        <div id="interaction-prompt" class="hidden">Press <strong>F</strong> to Enter Vehicle</div>
-
-        <div id="bottom-left">
-            <canvas id="minimap" width="180" height="180"></canvas>
-            <div id="bars">
-                <div class="bar-container"><div id="health-bar"></div></div>
-                <div class="bar-container"><div id="armor-bar"></div></div>
-            </div>
-        </div>
+    <div id="bottom-left">
+      <div class="bar-row">
+        <span class="bar-label">ARMOR</span>
+        <div class="bar-track"><div id="armor-bar" class="bar-fill"></div></div>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">HEALTH</span>
+        <div class="bar-track"><div id="health-bar" class="bar-fill"></div></div>
+      </div>
     </div>
 
-    <script type="module" src="js/main.js"></script>
+    <div id="interaction-prompt" class="hidden"></div>
+  </div>
+
+  <div id="elevator-menu" class="hidden">
+    <div class="elev-header">
+      <span class="elev-title">Tower Lift Control</span>
+      <span id="elev-current-floor" class="elev-readout">FL L</span>
+    </div>
+    <div id="elev-floor-grid" class="elev-grid"></div>
+    <div class="elev-footer">
+      <span>Select destination floor</span>
+      <button id="elev-close-btn" type="button">Close [ESC]</button>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>
