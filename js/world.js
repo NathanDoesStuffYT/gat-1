@@ -8,10 +8,15 @@ export class World {
         this.colliders = [];
         this.buildings = [];
         this.doors = [];
+        this.elevators = [];
         this.floorSlabs = [];
         this.palmTrees = [];
         this.oceanMesh = null;
         this.oceanBasePositions = null;
+
+        this.brushedSteel = TextureGenerator.createBrushedMetalTextures('#94a3b8', '#e2e8f0');
+        this.darkSteel = TextureGenerator.createBrushedMetalTextures('#334155', '#64748b');
+        this.diamondPlate = TextureGenerator.createDiamondPlateTextures();
 
         this.setupEnvironment();
         this.buildTerrain();
@@ -362,6 +367,274 @@ export class World {
         });
     }
 
+    buildSkyscraperElevator(buildingGroup, shaftX, shaftZ, baseY, floorH, numFloors) {
+        const cabW = 3.0;
+        const cabD = 3.0;
+        const cabH = 3.1;
+        const wallT = 0.16;
+
+        const steelMat = new THREE.MeshStandardMaterial({
+            map: this.brushedSteel.map,
+            bumpMap: this.brushedSteel.bumpMap,
+            bumpScale: 0.03,
+            metalness: 0.85,
+            roughness: 0.24
+        });
+
+        const frameMat = new THREE.MeshStandardMaterial({
+            map: this.darkSteel.map,
+            bumpMap: this.darkSteel.bumpMap,
+            bumpScale: 0.02,
+            metalness: 0.78,
+            roughness: 0.32
+        });
+
+        const floorPlateMat = new THREE.MeshStandardMaterial({
+            map: this.diamondPlate.map,
+            bumpMap: this.diamondPlate.bumpMap,
+            bumpScale: 0.04,
+            metalness: 0.65,
+            roughness: 0.42
+        });
+
+        const railMat = new THREE.MeshStandardMaterial({
+            color: 0xe2e8f0,
+            metalness: 0.92,
+            roughness: 0.15
+        });
+
+        const shaftTotalH = numFloors * floorH + 3.2;
+
+        // Shaft enclosure back & side walls
+        const shaftBack = new THREE.Mesh(new THREE.BoxGeometry(cabW + 0.4, shaftTotalH, wallT), frameMat);
+        shaftBack.position.set(shaftX, baseY + shaftTotalH / 2, shaftZ - cabD / 2 - wallT / 2);
+        buildingGroup.add(shaftBack);
+
+        const shaftLeft = new THREE.Mesh(new THREE.BoxGeometry(wallT, shaftTotalH, cabD + 0.3), frameMat);
+        shaftLeft.position.set(shaftX - cabW / 2 - wallT / 2, baseY + shaftTotalH / 2, shaftZ);
+        buildingGroup.add(shaftLeft);
+
+        const shaftRight = new THREE.Mesh(new THREE.BoxGeometry(wallT, shaftTotalH, cabD + 0.3), frameMat);
+        shaftRight.position.set(shaftX + cabW / 2 + wallT / 2, baseY + shaftTotalH / 2, shaftZ);
+        buildingGroup.add(shaftRight);
+
+        // Moving Elevator Cab Group
+        const cabGroup = new THREE.Group();
+        cabGroup.position.set(shaftX, baseY + 0.2, shaftZ);
+
+        const cabFloor = new THREE.Mesh(new THREE.BoxGeometry(cabW - 0.1, 0.16, cabD - 0.1), floorPlateMat);
+        cabFloor.position.y = 0.08;
+        cabFloor.receiveShadow = true;
+
+        const cabCeiling = new THREE.Mesh(new THREE.BoxGeometry(cabW - 0.1, 0.14, cabD - 0.1), frameMat);
+        cabCeiling.position.y = cabH;
+
+        const lightPanel = new THREE.Mesh(
+            new THREE.PlaneGeometry(cabW * 0.65, cabD * 0.65),
+            new THREE.MeshBasicMaterial({ color: 0xe0f2fe })
+        );
+        lightPanel.rotation.x = Math.PI / 2;
+        lightPanel.position.y = cabH - 0.08;
+
+        const cabBack = new THREE.Mesh(new THREE.BoxGeometry(cabW - 0.1, cabH, 0.1), steelMat);
+        cabBack.position.set(0, cabH / 2, -cabD / 2 + 0.1);
+
+        const cabLeft = new THREE.Mesh(new THREE.BoxGeometry(0.1, cabH, cabD - 0.1), steelMat);
+        cabLeft.position.set(-cabW / 2 + 0.1, cabH / 2, 0);
+
+        const cabRight = new THREE.Mesh(new THREE.BoxGeometry(0.1, cabH, cabD - 0.1), steelMat);
+        cabRight.position.set(cabW / 2 - 0.1, cabH / 2, 0);
+
+        // Chrome handrails inside cab
+        const backRail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, cabW - 0.5, 10), railMat);
+        backRail.rotation.z = Math.PI / 2;
+        backRail.position.set(0, 1.0, -cabD / 2 + 0.22);
+
+        const leftRail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, cabD - 0.6, 10), railMat);
+        leftRail.rotation.x = Math.PI / 2;
+        leftRail.position.set(-cabW / 2 + 0.22, 1.0, 0);
+
+        // Interior Illuminated Button Panel
+        const panelBox = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.72, 0.06), frameMat);
+        panelBox.position.set(cabW / 2 - 0.42, 1.35, cabD / 2 - 0.18);
+        const panelGlow = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.18, 0.58),
+            new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+        );
+        panelGlow.rotation.y = Math.PI;
+        panelGlow.position.set(cabW / 2 - 0.42, 1.35, cabD / 2 - 0.22);
+
+        cabGroup.add(
+            cabFloor,
+            cabCeiling,
+            lightPanel,
+            cabBack,
+            cabLeft,
+            cabRight,
+            backRail,
+            leftRail,
+            panelBox,
+            panelGlow
+        );
+        buildingGroup.add(cabGroup);
+
+        // Walkable dynamic floor slab for the cab
+        const cabSlab = {
+            minX: shaftX - cabW / 2 + 0.1,
+            maxX: shaftX + cabW / 2 - 0.1,
+            minZ: shaftZ - cabD / 2 + 0.1,
+            maxZ: shaftZ + cabD / 2 - 0.1,
+            topY: baseY + 0.36
+        };
+        this.floorSlabs.push(cabSlab);
+
+        // Build floor stops (0 .. numFloors - 1 plus Roof stop = numFloors)
+        const stops = [];
+        const landingDoors = [];
+
+        for (let s = 0; s <= numFloors; s++) {
+            const isRoof = s === numFloors;
+            const stopY = isRoof ? baseY + numFloors * floorH + 0.45 : baseY + s * floorH + 0.11;
+            const label = isRoof ? 'ROOF' : s === 0 ? 'L' : String(s + 1);
+
+            stops.push({
+                index: s,
+                label,
+                y: stopY
+            });
+
+            // Landing door frame + bi-parting doors + call button panel on each floor
+            const frameTop = new THREE.Mesh(new THREE.BoxGeometry(cabW + 0.4, 0.32, 0.24), frameMat);
+            frameTop.position.set(shaftX, stopY + 2.55, shaftZ + cabD / 2 + 0.05);
+            buildingGroup.add(frameTop);
+
+            const leftDoor = new THREE.Mesh(new THREE.BoxGeometry(cabW / 2 - 0.04, 2.4, 0.1), steelMat);
+            leftDoor.position.set(shaftX - cabW / 4, stopY + 1.2, shaftZ + cabD / 2 + 0.04);
+
+            const rightDoor = new THREE.Mesh(new THREE.BoxGeometry(cabW / 2 - 0.04, 2.4, 0.1), steelMat);
+            rightDoor.position.set(shaftX + cabW / 4, stopY + 1.2, shaftZ + cabD / 2 + 0.04);
+
+            const callBox = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.42, 0.08), frameMat);
+            callBox.position.set(shaftX + cabW / 2 + 0.35, stopY + 1.25, shaftZ + cabD / 2 + 0.14);
+
+            const callLed = new THREE.Mesh(
+                new THREE.SphereGeometry(0.045, 8, 8),
+                new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+            );
+            callLed.position.set(shaftX + cabW / 2 + 0.35, stopY + 1.32, shaftZ + cabD / 2 + 0.19);
+
+            buildingGroup.add(leftDoor, rightDoor, callBox, callLed);
+
+            const doorCollider = {
+                minX: shaftX - cabW / 2,
+                maxX: shaftX + cabW / 2,
+                minZ: shaftZ + cabD / 2 - 0.15,
+                maxZ: shaftZ + cabD / 2 + 0.25,
+                minFloorY: stopY - 0.3,
+                maxFloorY: stopY + 2.6,
+                isDoor: true,
+                enabled: s !== 0
+            };
+            this.colliders.push(doorCollider);
+
+            landingDoors.push({
+                stopIndex: s,
+                leftDoor,
+                rightDoor,
+                closedLeftX: shaftX - cabW / 4,
+                closedRightX: shaftX + cabW / 4,
+                openOffset: cabW * 0.44,
+                openProgress: s === 0 ? 1 : 0,
+                collider: doorCollider
+            });
+        }
+
+        const elevator = {
+            shaftX,
+            shaftZ,
+            cabW,
+            cabD,
+            cabGroup,
+            cabSlab,
+            stops,
+            landingDoors,
+            currentStopIndex: 0,
+            targetStopIndex: 0,
+            currentY: stops[0].y,
+            moving: false,
+            ridingPlayer: false
+        };
+
+        this.elevators.push(elevator);
+        return elevator;
+    }
+
+    getNearestElevator(pos) {
+        let best = null;
+        let minDist = 3.4;
+
+        for (const el of this.elevators) {
+            const insideCab =
+                Math.abs(pos.x - el.shaftX) <= el.cabW * 0.65 &&
+                Math.abs(pos.z - el.shaftZ) <= el.cabD * 0.65 &&
+                Math.abs((pos.y - CONFIG.PLAYER.EYE_HEIGHT) - el.currentY) < 2.2;
+
+            if (insideCab) {
+                return el;
+            }
+
+            for (const st of el.stops) {
+                const callPos = new THREE.Vector3(el.shaftX, st.y + 1.2, el.shaftZ + el.cabD / 2 + 0.7);
+                const d = pos.distanceTo(callPos);
+                if (d < minDist) {
+                    minDist = d;
+                    best = el;
+                }
+            }
+        }
+        return best;
+    }
+
+    commandElevator(elevator, stopIndex, player) {
+        if (!elevator || stopIndex < 0 || stopIndex >= elevator.stops.length) return;
+
+        const targetStop = elevator.stops[stopIndex];
+        const playerFeetY = player.feetY;
+
+        // If player called the lift from a landing while cab is on another floor, bring cab immediately or ride if inside
+        const insideCab =
+            Math.abs(player.position.x - elevator.shaftX) <= elevator.cabW * 0.65 &&
+            Math.abs(player.position.z - elevator.shaftZ) <= elevator.cabD * 0.65;
+
+        if (!insideCab) {
+            // Summon elevator directly to the player's current floor first if far away, then move to target
+            let nearestPlayerStop = 0;
+            let bestDiff = Infinity;
+            for (const st of elevator.stops) {
+                const diff = Math.abs(st.y - playerFeetY);
+                if (diff < bestDiff) {
+                    bestDiff = diff;
+                    nearestPlayerStop = st.index;
+                }
+            }
+            if (elevator.currentStopIndex !== nearestPlayerStop) {
+                elevator.currentStopIndex = nearestPlayerStop;
+                elevator.currentY = elevator.stops[nearestPlayerStop].y;
+                elevator.cabGroup.position.y = elevator.currentY;
+                elevator.cabSlab.topY = elevator.currentY + 0.16;
+            }
+            // Place player smoothly inside the cab so they ride to the chosen floor
+            player.position.x = elevator.shaftX;
+            player.position.z = elevator.shaftZ;
+            player.feetY = elevator.currentY + 0.16;
+            player.position.y = player.feetY + CONFIG.PLAYER.EYE_HEIGHT;
+        }
+
+        elevator.targetStopIndex = stopIndex;
+        elevator.moving = elevator.currentStopIndex !== stopIndex;
+        elevator.ridingPlayer = true;
+    }
+
     createHouseStructure(x, z, hW, hD, exteriorMat, interiorTheme, blockIndex) {
         const group = new THREE.Group();
         const baseY = 0.24;
@@ -392,13 +665,11 @@ export class World {
             roughness: 0.8
         });
 
-        // Interior hardwood floor
         const floor = new THREE.Mesh(new THREE.BoxGeometry(hW - wallThick, 0.2, hD - wallThick), floorMat);
         floor.position.set(x, baseY + 0.1, z);
         floor.receiveShadow = true;
         group.add(floor);
 
-        // Front porch deck & steps
         const porchW = hW * 0.75;
         const porchD = 2.4;
         const porch = new THREE.Mesh(new THREE.BoxGeometry(porchW, 0.28, porchD), porchMat);
@@ -406,7 +677,6 @@ export class World {
         porch.receiveShadow = true;
         group.add(porch);
 
-        // Rug + coffee table inside house
         const rug = new THREE.Mesh(
             new THREE.CylinderGeometry(1.9, 1.9, 0.03, 24),
             new THREE.MeshStandardMaterial({ map: interiorTheme.rug, roughness: 0.9 })
@@ -422,7 +692,6 @@ export class World {
         table.position.set(x + 0.8, baseY + 0.62, z + 0.6);
         group.add(table);
 
-        // Back, Left, Right walls
         const backWall = new THREE.Mesh(new THREE.BoxGeometry(hW, wallH, wallThick), exteriorMat);
         backWall.position.set(x, baseY + wallH / 2, z - hD / 2 + wallThick / 2);
         backWall.castShadow = true;
@@ -458,7 +727,6 @@ export class World {
         group.add(rightInner);
         this.addSolidWallCollider(x + hW / 2 - wallThick, x + hW / 2, z - hD / 2 + wallThick, z + hD / 2 - wallThick, baseY, baseY + wallH);
 
-        // Front wall with door opening
         const sideW = (hW - wallThick * 2 - doorWidth) / 2;
         const frontL = new THREE.Mesh(new THREE.BoxGeometry(sideW, wallH, wallThick), exteriorMat);
         frontL.position.set(x - doorWidth / 2 - sideW / 2, baseY + wallH / 2, z + hD / 2 - wallThick / 2);
@@ -477,7 +745,6 @@ export class World {
         lintel.position.set(x, baseY + doorHeight + lintelH / 2, z + hD / 2 - wallThick / 2);
         group.add(lintel);
 
-        // Front door
         const hinge = new THREE.Group();
         hinge.position.set(x - doorWidth / 2, baseY, z + hD / 2 - wallThick / 2);
         const leaf = new THREE.Mesh(
@@ -510,7 +777,6 @@ export class World {
             currentAngle: 0
         });
 
-        // Pitched gabled roof + chimney
         const roofPeakH = 2.4;
         const roofSlopeLen = Math.hypot(hD / 2 + 0.45, roofPeakH);
         const roofAngle = Math.atan2(roofPeakH, hD / 2 + 0.45);
@@ -545,7 +811,7 @@ export class World {
         const wallThick = 0.65;
         const floorH = CONFIG.WORLD.FLOOR_HEIGHT;
         const numFloors = zone === 'skyscraper'
-            ? 12 + (blockIndex % 5) // 12–16 floors (~2.5x–3x taller than earlier skyscrapers)
+            ? 12 + (blockIndex % 5)
             : zone === 'residential'
                 ? 3 + (blockIndex % 2)
                 : 2 + (blockIndex % 3);
@@ -591,6 +857,13 @@ export class World {
         const stairCenterX = x - bW / 2 + wallThick + stairW / 2 + 0.4;
         const stairCenterZ = z - bD / 2 + wallThick + stairL / 2 + 0.4;
 
+        // Place realistic elevator shaft on every skyscraper
+        if (zone === 'skyscraper') {
+            const shaftX = x + bW / 2 - wallThick - 2.3;
+            const shaftZ = z - bD / 2 + wallThick + 2.3;
+            this.buildSkyscraperElevator(buildingGroup, shaftX, shaftZ, baseY, floorH, numFloors);
+        }
+
         for (let f = 0; f < numFloors; f++) {
             const floorBottomY = baseY + f * floorH;
             const floorCeilingY = floorBottomY + floorH;
@@ -619,43 +892,45 @@ export class World {
             bulb.position.set(x + 1.5, floorCeilingY - 0.52, z + 1.0);
             buildingGroup.add(cord, shade, bulb);
 
-            if (f < 2) {
+            if (f < 2 || zone === 'skyscraper') {
                 const rug = new THREE.Mesh(
-                    new THREE.CylinderGeometry(2.3, 2.3, 0.03, 28),
+                    new THREE.CylinderGeometry(2.1, 2.1, 0.03, 28),
                     new THREE.MeshStandardMaterial({ map: interiorTheme.rug, roughness: 0.92 })
                 );
-                rug.scale.set(1.35, 1, 0.95);
-                rug.position.set(x + 1.8, floorBottomY + 0.015, z + 1.4);
+                rug.scale.set(1.25, 1, 0.95);
+                rug.position.set(x + 0.5, floorBottomY + 0.015, z + 1.8);
                 rug.receiveShadow = true;
                 buildingGroup.add(rug);
 
                 const tableTop = new THREE.Mesh(
-                    new THREE.CylinderGeometry(0.95, 0.9, 0.08, 22),
+                    new THREE.CylinderGeometry(0.9, 0.85, 0.08, 22),
                     new THREE.MeshStandardMaterial({ color: 0x3f2310, roughness: 0.45 })
                 );
-                tableTop.position.set(x + 1.8, floorBottomY + 0.52, z + 1.4);
+                tableTop.position.set(x + 0.5, floorBottomY + 0.52, z + 1.8);
                 tableTop.castShadow = true;
                 const pedestal = new THREE.Mesh(
                     new THREE.CylinderGeometry(0.14, 0.42, 0.48, 16),
                     railMat
                 );
-                pedestal.position.set(x + 1.8, floorBottomY + 0.24, z + 1.4);
+                pedestal.position.set(x + 0.5, floorBottomY + 0.24, z + 1.8);
                 buildingGroup.add(tableTop, pedestal);
 
-                const counter = this.createBeveledCounter(3.1, 0.95, 1.02);
-                counter.position.set(x + 1.8, floorBottomY, z - 1.5);
-                buildingGroup.add(counter);
+                if (f === 0) {
+                    const counter = this.createBeveledCounter(3.1, 0.95, 1.02);
+                    counter.position.set(x + 0.5, floorBottomY, z - 0.8);
+                    buildingGroup.add(counter);
 
-                this.colliders.push({
-                    minX: counter.position.x - 1.55,
-                    maxX: counter.position.x + 1.55,
-                    minZ: counter.position.z - 0.5,
-                    maxZ: counter.position.z + 0.5,
-                    height: 1.2,
-                    minFloorY: floorBottomY - 0.3,
-                    maxFloorY: floorBottomY + 1.5,
-                    isDoor: false
-                });
+                    this.colliders.push({
+                        minX: counter.position.x - 1.55,
+                        maxX: counter.position.x + 1.55,
+                        minZ: counter.position.z - 0.5,
+                        maxZ: counter.position.z + 0.5,
+                        height: 1.2,
+                        minFloorY: floorBottomY - 0.3,
+                        maxFloorY: floorBottomY + 1.5,
+                        isDoor: false
+                    });
+                }
             }
 
             if (f > 0) {
@@ -921,7 +1196,6 @@ export class World {
             topY: roofY + 0.45
         });
 
-        // Roof bulkhead & interactive roof door
         const bulkheadW = 3.2;
         const bulkheadD = 2.6;
         const bulkheadH = 2.6;
@@ -1003,34 +1277,20 @@ export class World {
             currentAngle: 0
         });
 
-        // Flat rooftop mechanical HVAC units on skyscrapers (no cones)
         if (zone === 'skyscraper') {
             const hvacMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.6, roughness: 0.4 });
-            const hvac1 = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.5, 2.6), hvacMat);
-            hvac1.position.set(x + bW * 0.22, roofY + 0.45 + 0.75, z - bD * 0.18);
+            const hvac1 = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.5, 2.4), hvacMat);
+            hvac1.position.set(x + 0.4, roofY + 0.45 + 0.75, z + 1.8);
             hvac1.castShadow = true;
 
-            const hvac2 = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.2, 2.2), hvacMat);
-            hvac2.position.set(x + bW * 0.22, roofY + 0.45 + 0.6, z + bD * 0.18);
-            hvac2.castShadow = true;
-
-            buildingGroup.add(hvac1, hvac2);
-
+            buildingGroup.add(hvac1);
             this.addSolidWallCollider(
-                hvac1.position.x - 1.7,
-                hvac1.position.x + 1.7,
-                hvac1.position.z - 1.3,
-                hvac1.position.z + 1.3,
+                hvac1.position.x - 1.6,
+                hvac1.position.x + 1.6,
+                hvac1.position.z - 1.2,
+                hvac1.position.z + 1.2,
                 roofY + 0.3,
                 roofY + 2.2
-            );
-            this.addSolidWallCollider(
-                hvac2.position.x - 1.3,
-                hvac2.position.x + 1.3,
-                hvac2.position.z - 1.1,
-                hvac2.position.z + 1.1,
-                roofY + 0.3,
-                roofY + 2.0
             );
         }
 
@@ -1375,7 +1635,7 @@ export class World {
         }
     }
 
-    update(time, dt = 0.016) {
+    update(time, dt = 0.016, player = null) {
         if (this.oceanMesh && this.oceanBasePositions) {
             const pos = this.oceanMesh.geometry.attributes.position;
             for (let i = 0; i < pos.count; i++) {
@@ -1396,6 +1656,44 @@ export class World {
             const target = d.isOpen ? d.openAngle : 0;
             d.currentAngle = THREE.MathUtils.lerp(d.currentAngle, target, 10 * dt);
             d.hinge.rotation.y = d.currentAngle;
+        }
+
+        // Update skyscraper elevators & bi-parting landing doors
+        for (const el of this.elevators) {
+            const targetY = el.stops[el.targetStopIndex].y;
+            const prevY = el.currentY;
+
+            if (el.moving) {
+                const diff = targetY - el.currentY;
+                const stepY = Math.sign(diff) * Math.min(Math.abs(diff), 14.0 * dt);
+                el.currentY += stepY;
+                el.cabGroup.position.y = el.currentY;
+                el.cabSlab.topY = el.currentY + 0.16;
+
+                if (player && el.ridingPlayer) {
+                    const deltaY = el.currentY - prevY;
+                    player.feetY += deltaY;
+                    player.position.y += deltaY;
+                }
+
+                if (Math.abs(targetY - el.currentY) < 0.02) {
+                    el.currentY = targetY;
+                    el.cabGroup.position.y = targetY;
+                    el.cabSlab.topY = targetY + 0.16;
+                    el.currentStopIndex = el.targetStopIndex;
+                    el.moving = false;
+                    el.ridingPlayer = false;
+                }
+            }
+
+            for (const ld of el.landingDoors) {
+                const shouldOpen = !el.moving && ld.stopIndex === el.currentStopIndex;
+                const targetOpen = shouldOpen ? 1 : 0;
+                ld.openProgress = THREE.MathUtils.lerp(ld.openProgress, targetOpen, 8 * dt);
+                ld.leftDoor.position.x = ld.closedLeftX - ld.openProgress * ld.openOffset;
+                ld.rightDoor.position.x = ld.closedRightX + ld.openProgress * ld.openOffset;
+                ld.collider.enabled = ld.openProgress < 0.65;
+            }
         }
     }
 
