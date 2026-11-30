@@ -15,11 +15,13 @@ export class Player {
         this.pitch = 0;
         this.onGround = true;
         this.isScoped = false;
+        this.invincible = true;
 
         this.health = CONFIG.PLAYER.MAX_HEALTH;
-        this.armor = 75;
+        this.armor = 100;
         this.cash = 1500;
         this.currentVehicle = null;
+        this.respawnInvulnTimer = 0;
 
         this.fireTimer = 0;
         this.isReloading = false;
@@ -196,19 +198,11 @@ export class Player {
         }
     }
 
-    takeDamage(amount) {
-        if (this.armor > 0) {
-            const absorbed = Math.min(this.armor, amount * 0.6);
-            this.armor = Math.max(0, this.armor - absorbed);
-            amount -= absorbed;
-        }
-        this.health = Math.max(0, this.health - amount);
-        if (this.health <= 0) {
+    takeDamage(_amount) {
+        if (this.invincible) {
             this.health = CONFIG.PLAYER.MAX_HEALTH;
-            this.armor = 50;
-            this.cash = Math.max(0, this.cash - 250);
-            this.feetY = 0;
-            this.position.set(0, CONFIG.PLAYER.EYE_HEIGHT, 0);
+            this.armor = 100;
+            return;
         }
     }
 
@@ -300,6 +294,11 @@ export class Player {
     }
 
     update(dt, input, isLocked, entityManager, onCrimeCommitted) {
+        if (this.invincible) {
+            this.health = CONFIG.PLAYER.MAX_HEALTH;
+            this.armor = 100;
+        }
+        this.respawnInvulnTimer = Math.max(0, this.respawnInvulnTimer - dt);
         this.fireTimer = Math.max(0, this.fireTimer - dt);
         this.gunGroup.position.z = THREE.MathUtils.lerp(this.gunGroup.position.z, -0.44, 15 * dt);
         if (this.fireTimer < this.currentWeaponConfig.fireCooldown - 0.04) {
